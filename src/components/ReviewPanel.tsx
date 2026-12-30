@@ -1,37 +1,36 @@
+import type { ReactNode } from 'react'
 import { ENGINE_ID, LEVELS } from '../config/engine'
-import { doneCount, isComplete } from '../engine/review'
-import type { PositionEval, ReviewRecord } from '../engine/types'
-import { formatScore, toWhite } from '../engine/uci'
+import { doneCount } from '../engine/review'
+import type { ReviewRecord } from '../engine/types'
+import type { useReview } from '../engine/useReview'
 import type { MoveReview } from '../labels/classify'
 import { LABEL_NAME } from '../labels/names'
-import type { useReview } from '../engine/useReview'
+import type { MoveLines, Variation } from '../review/lines'
 import { useServices } from '../services'
+import { Badge } from './Badge'
+import { moveNumber, winChange } from './text'
 
-const TERMINAL = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw' } as const
-
-export function ReviewPanel({ review, fen, ply, move, accuracy }: {
+/** The area under the board: running a review, or what is known about the current move. */
+export function ReviewPanel({ review, complete, children }: {
   review: ReturnType<typeof useReview>
-  fen: string
-  ply: number
-  /** Label of the move that led to this position. */
-  move: MoveReview | null
-  accuracy: { w: number | null; b: number | null }
+  complete: boolean
+  /** Shown once the whole game is analysed. */
+  children: ReactNode
 }) {
   const { level } = useServices().settings
   const { record, loaded, running, error, start, cancel } = review
-  if (!loaded) return <div className="review" />
-
-  const evaluation = record?.positions[ply] ?? null
-  const go = () => void start(level)
-
   return (
     <div className="review">
-      {running && record ? (
-        <Progress record={record} onCancel={cancel} />
-      ) : running ? (
-        <div className="review-row"><span className="dim" role="status">Starting the engine…</span><button onClick={cancel}>Cancel</button></div>
-      ) : (
-        <Idle record={record} level={level} onStart={go} evaluation={evaluation} fen={fen} move={move} accuracy={accuracy} />
+      {!loaded ? null : running ? (
+        record ? <Progress record={record} onCancel={cancel} /> : (
+          <div className="review-row"><span className="dim grow" role="status">Starting the engine…</span><button onClick={cancel}>Cancel</button></div>
+        )
+      ) : complete ? children : (
+        <button className="primary wide-flat" onClick={() => void start(level)}>
+          {record && record.engine === ENGINE_ID && record.level === level && doneCount(record) > 0
+            ? `Continue review (${doneCount(record)} of ${record.positions.length})`
+            : 'Review game'}
+        </button>
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
@@ -54,69 +53,46 @@ function Progress({ record, onCancel }: { record: ReviewRecord; onCancel: () => 
   )
 }
 
-function Idle(props: {
-  record: ReviewRecord | null
-  level: ReviewRecord['level']
-  evaluation: PositionEval | null
-  fen: string
-  move: MoveReview | null
-  accuracy: { w: number | null; b: number | null }
-  onStart: () => void
+export function MovePanel({ move, reason, lines, onLine }: {
+  move: MoveReview
+  reason: string | null
+  /** Null for moves that were fine. */
+  lines: MoveLines | null
+  onLine: (line: Variation) => void
 }) {
-  const { record, level, evaluation, fen, move, accuracy, onStart } = props
-  const current = record?.engine === ENGINE_ID && record.level === level
-  if (record && isComplete(record))
-    return (
+  return (
+    <>
       <div className="review-row">
-        <div className="grow">
-          {move ? <MoveSummary move={move} /> : <AccuracySummary {...accuracy} />}
-          <Evaluation evaluation={evaluation} fen={fen} />
+        <Badge label={move.label} decorative />
+        <div className="grow" data-testid="move-label">
+          <strong className={`tag ${move.label}`}>{LABEL_NAME[move.label]}</strong>
+          <span className="dim change"> {winChange(move)}</span>
         </div>
-        {!current && <button onClick={onStart}>Redo as {LEVELS[level].label}</button>}
+        {lines?.punish && <button className="small" onClick={() => onLine(lines.punish!)}>Punishment</button>}
+        {lines?.better && <button className="small better" onClick={() => onLine(lines.better!)}>Better: {lines.better.moves[0]!.san}</button>}
       </div>
-    )
-  const resuming = record && current && doneCount(record) > 0
-  return (
-    <button className="primary wide-flat" onClick={onStart}>
-      {resuming ? `Continue review (${doneCount(record)} of ${record.positions.length})` : 'Review game'}
-    </button>
+      {(reason || lines) && (
+        <p className="reason" data-testid="reason">
+          {reason ?? 'No simple reason found. Play through the lines to compare them.'}
+        </p>
+      )}
+    </>
   )
 }
 
-const percent = (win: number) => `${Math.round(win * 100)}%`
-
-function MoveSummary({ move }: { move: MoveReview }) {
+export function LinePanel({ line, played, onClose }: { line: Variation; played: string; onClose: () => void }) {
+  const better = line.kind === 'better'
   return (
-    <div data-testid="move-label">
-      <strong className={`tag ${move.label}`}>{LABEL_NAME[move.label]}</strong>
-      <span className="dim">
-        {/* With no loss, a small difference is only noise between two searches. */}
-        {' '}· win chance {move.loss > 0 && `${percent(move.winBefore)} → `}{percent(move.winAfter)}
-      </span>
-    </div>
-  )
-}
-
-function AccuracySummary({ w, b }: { w: number | null; b: number | null }) {
-  if (w === null || b === null) return null
-  return (
-    <div data-testid="accuracy">
-      <strong>White {w.toFixed(0)}% · Black {b.toFixed(0)}%</strong>
-      <span className="dim"> accuracy (estimate)</span>
-    </div>
-  )
-}
-
-function Evaluation({ evaluation, fen }: { evaluation: PositionEval | null; fen: string }) {
-  if (!evaluation) return null
-  if (evaluation.terminal) return <div data-testid="evaluation">{TERMINAL[evaluation.terminal]}</div>
-  const best = evaluation.lines[0]
-  if (!best) return null
-  const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w'
-  return (
-    <div data-testid="evaluation">
-      <strong>{formatScore(toWhite(best.score, turn))}</strong>
-      <span className="dim"> for White · depth {best.depth}</span>
-    </div>
+    <>
+      <div className="review-row">
+        <strong className="grow" data-testid="line-title">{better ? 'Better line' : 'Punishment'}</strong>
+        <button className="small" onClick={onClose}>Back to game</button>
+      </div>
+      <p className="reason dim">
+        {better
+          ? `Instead of ${moveNumber(line.basePly + 1)}${played}. Use the arrows to step through.`
+          : `After ${moveNumber(line.basePly)}${played}. Use the arrows to step through.`}
+      </p>
+    </>
   )
 }

@@ -92,14 +92,20 @@ describe('Book and Forced', () => {
     expect(isBook(parsePgn('1. d4 Nf6 2. c4 e6').fens.at(-1)!)).toBe(true)
     expect(isBook(parsePgn('1. c4 e6 2. d4 Nf6').fens.at(-1)!)).toBe(true)
     expect(isBook(parsePgn(WHITE).fens.at(-1)!)).toBe(false)
-    expect(last('1. e4', { cp: 30 }, { cp: -300 }).label).toBe('book')
+    expect(last('1. e4', { cp: 30 }, { cp: -50 }).label).toBe('book')
+  })
+  test('a known opening mistake is not hidden by Book', () => {
+    const pgn = '1. f3 e5 2. g4'
+    expect(isBook(parsePgn(pgn).fens.at(-1)!)).toBe(true)
+    expect(last(pgn, { cp: -80 }, { mate: -1 }).label).toBe('blunder')
+    expect(chooseLabel({ ...FACTS, isBook: true, loss: 0.101 })).toBe('mistake')
   })
   test('a single legal move is Forced', () => {
     const pgn = '1. e4 e5 2. Qh5 Ke7 3. Qxe5#'
     expect(last(pgn, { mate: 1 }, { lines: [], terminal: 'checkmate' }, { best: 'h5e5' }).label).not.toBe('forced')
     const facts = { ...FACTS, legalMoves: 1, loss: 0.5 }
     expect(chooseLabel(facts)).toBe('forced')
-    expect(chooseLabel({ ...facts, isBook: true })).toBe('book')
+    expect(chooseLabel({ ...facts, loss: 0.1, isBook: true })).toBe('book')
   })
 })
 

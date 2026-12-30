@@ -3,7 +3,7 @@
 A web app for the iPhone Home Screen that imports your finished chess.com games so you can review them. It has no
 backend and no accounts: your games are stored only on your device.
 
-**Status:** Stage 3 of 5 (import, engine analysis and move labels). The review screen and training are still to come.
+**Status:** Stage 4 of 5 (import, engine analysis, move labels and the review screen). Training is still to come.
 
 ## Setup
 
@@ -64,7 +64,15 @@ Accuracy is the plain average of each move's accuracy. It is an estimate and rea
 
 The opening book is `src/data/openings.json`, built from
 [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0) by `bun scripts/build-openings.ts`.
-Every position on the way to a named opening counts as book.
+Every position on the way to a named opening counts as book, unless the move loses more than `book.maxLoss`, so that
+opening blunders still show up.
+
+## Explanations
+
+The sentence under a mistake is built only from things that can be checked: a mate score, a stalemate, a fork that the
+engine's line really cashes in, a piece that cannot be recaptured, or material counted at a quiet position in the line.
+If none applies, the app says so and offers the lines. The limits are in
+[`src/config/review.ts`](src/config/review.ts) and the rules in `src/review/explain.ts`.
 
 ## Where things are
 
@@ -72,6 +80,7 @@ Every position on the way to a named opening counts as book.
 - `src/engine/`: Stockfish worker, UCI parsing, and the review runner that saves after every position
 - `src/config/engine.ts`: time per position for Fast, Normal and Deep, and other engine options
 - `src/labels/`: win chances, exchange evaluation, move labels and accuracy, all pure functions
+- `src/review/`: engine lines, explanations and the game summary, all pure functions
 - `src/db/`: IndexedDB storage
 - `src/screens/`, `src/components/`: the interface
 - `e2e/`: WebKit tests

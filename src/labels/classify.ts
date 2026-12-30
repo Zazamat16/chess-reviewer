@@ -52,7 +52,7 @@ export function baseLabel(loss: number): BaseLabel {
 
 /** Special labels in order, then the base label. */
 export function chooseLabel(f: MoveFacts): Label {
-  if (f.isBook) return 'book'
+  if (f.isBook && atMost(f.loss, C.book.maxLoss)) return 'book'
   if (f.legalMoves === 1) return 'forced'
 
   const b = C.brilliant

@@ -10,6 +10,8 @@ export const LABEL_CONFIG = {
   /** Largest loss of win chance for each base label. Anything above `mistake` is a Blunder. */
   maxLoss: { best: 0, excellent: 0.02, good: 0.05, inaccuracy: 0.1, mistake: 0.2 },
 
+  /** A known opening move keeps the Book label only up to this loss, so opening blunders still show. */
+  book: { maxLoss: 0.1 },
   brilliant: {
     maxLoss: 0.02,
     /** Net material given up, in pawns. 2 covers a rook for a minor piece, or a piece for a pawn. */

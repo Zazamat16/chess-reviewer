@@ -8,6 +8,7 @@ const PATHS = {
   next: 'M9 5l7 7-7 7',
   last: 'M6 5l7 7-7 7M17 5v14',
   flip: 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4',
+  summary: 'M5 20v-7M12 20V4M19 20v-11',
   refresh: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6',
 }
 

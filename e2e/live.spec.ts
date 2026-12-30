@@ -77,7 +77,9 @@ test('reviews the newest real game with legal lines throughout', async ({ page }
   await page.getByRole('button', { name: 'Review game' }).click()
   await expect(page.getByTestId('accuracy')).toBeVisible({ timeout: 60_000 })
 
-  await expect(page.locator('.moves .dot')).toHaveCount(await page.locator('.moves button').count())
+  await page.screenshot({ path: 'test-results/shots/live-summary.png' })
+  await page.getByRole('button', { name: 'Go through the moves' }).click()
+  await expect(page.locator('.moves .badge')).toHaveCount(await page.locator('.moves button').count())
   await page.getByRole('button', { name: 'Last position' }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: 'test-results/shots/live-labelled.png' })
