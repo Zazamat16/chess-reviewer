@@ -74,11 +74,8 @@ test('a session: wrong, retry, promotion, and the schedule afterwards', async ({
   const to = (await square(page, 'c6').boundingBox())!
   await page.mouse.move(from.x + 15, from.y + 15)
   await page.mouse.down()
-  // At the speed of a quick flick. The board needs a frame to see where the piece is.
-  for (let i = 1; i <= 10; i++) {
-    await page.mouse.move(from.x + 15 + ((to.x - from.x) * i) / 10, from.y + 15 + ((to.y - from.y) * i) / 10)
-    await page.waitForTimeout(12)
-  }
+  // Faster than the screen redraws, as on a busy phone.
+  await page.mouse.move(to.x + 15, to.y + 15, { steps: 6 })
   await page.mouse.up()
   await stage(page, 'right')
   await expect(page.getByTestId('puzzle')).toContainText('Leaves the knight on b4 to be taken for free by axb4.')

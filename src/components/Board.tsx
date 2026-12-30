@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { Chessboard, defaultArrowOptions, defaultPieces } from 'react-chessboard'
 import type { Label } from '../labels/classify'
@@ -8,6 +8,9 @@ import { BoardBadge } from './Badge'
 const ARROWS = { ...defaultArrowOptions, opacity: 0.85 }
 const DOT = 'radial-gradient(circle, rgb(20 90 50 / 60%) 17%, transparent 19%)'
 const RING = 'radial-gradient(circle, transparent 56%, rgb(20 90 50 / 60%) 58%)'
+
+/** How long the library gets to report a drop before the board acts on its own. */
+const DROP_WAIT_MS = 60
 
 type Step = { from: string; to: string }
 
@@ -46,6 +49,38 @@ export function Board({ fen, bottom, move, label, arrow, onMove }: {
     setPicked(square !== from && legal.some((m) => m.from === square) ? { fen, square } : null)
   }
 
+  /**
+   * On a busy phone the library can be a few frames behind the finger, and then loses the drop or
+   * reports the wrong square. So the board notes itself where the finger went down and up.
+   */
+  const drag = useRef<{ fen: string; from: string | null; to: string | null; handled: boolean } | null>(null)
+  const latest = useRef({ fen, play })
+  latest.current = { fen, play }
+  const watch = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!live || promotion || !e.isPrimary) return
+    const board = e.currentTarget
+    const now = { fen, from: squareAt(board, e, bottom), to: null as string | null, handled: false }
+    drag.current = now
+    const finish = (up: PointerEvent) => {
+      window.removeEventListener('pointerup', finish, true)
+      window.removeEventListener('pointercancel', finish, true)
+      if (up.type === 'pointercancel') return
+      now.to = squareAt(board, up, bottom)
+      setTimeout(() => {
+        const { fen: current, play: act } = latest.current
+        if (!now.handled && now.from && now.to && now.from !== now.to && current === now.fen) act(now.from, now.to)
+      }, DROP_WAIT_MS)
+    }
+    window.addEventListener('pointerup', finish, true)
+    window.addEventListener('pointercancel', finish, true)
+  }
+  const drop = (source: string, target: string | null): boolean => {
+    const own = drag.current
+    if (own) own.handled = true
+    const to = own?.from === source && own.to ? own.to : target
+    return Boolean(to && play(source, to))
+  }
+
   const styles: Record<string, CSSProperties> = {}
   if (move) {
     const backgroundColor = label ? `color-mix(in srgb, var(--b-${label}) 55%, transparent)` : 'var(--last-move)'
@@ -59,7 +94,7 @@ export function Board({ fen, bottom, move, label, arrow, onMove }: {
   }
 
   return (
-    <div className={live ? 'board live' : 'board'} data-testid="board" data-fen={fen} data-bottom={bottom}>
+    <div className={live ? 'board live' : 'board'} data-testid="board" data-fen={fen} data-bottom={bottom} onPointerDownCapture={watch}>
       <Chessboard
         options={{
           id: 'game',
@@ -69,7 +104,7 @@ export function Board({ fen, bottom, move, label, arrow, onMove }: {
           allowDragOffBoard: false,
           dragActivationDistance: 6,
           canDragPiece: ({ square }) => legal.some((m) => m.from === square),
-          onPieceDrop: ({ sourceSquare, targetSquare }) => Boolean(targetSquare && play(sourceSquare, targetSquare)),
+          onPieceDrop: ({ sourceSquare, targetSquare }) => drop(sourceSquare, targetSquare),
           onSquareClick: ({ square }) => tap(square),
           allowDrawingArrows: false,
           animationDurationInMs: 150,
@@ -94,6 +129,14 @@ export function Board({ fen, bottom, move, label, arrow, onMove }: {
       )}
     </div>
   )
+}
+
+function squareAt(board: HTMLElement, at: { clientX: number; clientY: number }, bottom: Colour): string | null {
+  const r = board.getBoundingClientRect()
+  const column = Math.floor(((at.clientX - r.left) / r.width) * 8)
+  const row = Math.floor(((at.clientY - r.top) / r.height) * 8)
+  if (column < 0 || column > 7 || row < 0 || row > 7) return null
+  return bottom === 'w' ? `${'abcdefgh'[column]}${8 - row}` : `${'hgfedcba'[column]}${row + 1}`
 }
 
 const CHOICES: [PieceSymbol, string][] = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']]
