@@ -27,24 +27,33 @@ function savedReview(page: Page): Promise<ReviewRecord> {
 }
 
 test('the real engine reviews a game, with scores from the right side', async ({ page }) => {
-  await openPgn(page, '1. f3 e5 2. g4 Qh4#')
+  await openPgn(page, '1. a4 h5 2. f3 e5 3. h3 d6 4. g4 Qh4#')
   await page.getByRole('button', { name: 'Review game' }).click()
-  await expect(page.getByText(/Analysing \d of 5/)).toBeVisible()
+  await expect(page.getByText(/Analysing \d of 9/)).toBeVisible()
   await expect(page.getByTestId('evaluation')).toBeVisible({ timeout: 25_000 })
 
   const { positions, level } = await savedReview(page)
   expect(level).toBe('normal')
   expect(positions[0]!.lines).toHaveLength(2)
   expect(positions[0]!.lines[0]!.depth).toBeGreaterThan(8)
-  // After 2.g4 it is Black's move and Black mates: positive for the side to move.
-  expect(positions[3]!.lines[0]).toMatchObject({ score: { mate: 1 }, pv: ['d8h4'] })
-  expect(positions[4]).toEqual({ lines: [], terminal: 'checkmate' })
+  // After 4.g4 it is Black's move and Black mates: positive for the side to move.
+  expect(positions[7]!.lines[0]).toMatchObject({ score: { mate: 1 }, pv: ['d8h4'] })
+  expect(positions[8]).toEqual({ lines: [], terminal: 'checkmate' })
 
   // The screen shows the same score from White's side.
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next move' }).click()
+  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next move' }).click()
   await expect(page.getByTestId('evaluation')).toContainText('−M1')
   await page.getByRole('button', { name: 'Next move' }).click()
-  await expect(page.getByText('Checkmate', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('evaluation')).toHaveText('Checkmate')
+  await expect(page.getByTestId('move-label')).toContainText('Great')
+  await page.getByRole('button', { name: 'Previous move' }).click()
+  // 4.g4 allows mate in one.
+  await expect(page.getByTestId('move-label')).toContainText(/Blunder · win chance \d+% → 0%/)
+  await expect(page.locator('.moves').getByRole('img', { name: 'Blunder' }).first()).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.screenshot(shot('labelled'))
+  await page.getByRole('button', { name: 'First position' }).click()
+  await expect(page.getByTestId('accuracy')).toContainText(/White \d+% · Black \d+% accuracy \(estimate\)/)
 })
 
 test('a review can be cancelled, survives a reload and resumes', async ({ page }) => {

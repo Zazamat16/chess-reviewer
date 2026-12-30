@@ -3,7 +3,7 @@
 A web app for the iPhone Home Screen that imports your finished chess.com games so you can review them. It has no
 backend and no accounts: your games are stored only on your device.
 
-**Status:** Stage 2 of 5 (import and engine analysis). Move labels, the review screen and training are still to come.
+**Status:** Stage 3 of 5 (import, engine analysis and move labels). The review screen and training are still to come.
 
 ## Setup
 
@@ -55,13 +55,23 @@ app's data separate from the Safari tab.
 
 ## Label thresholds
 
-Added in Stage 3, all in one config file. This section will point to it.
+All in [`src/config/labels.ts`](src/config/labels.ts), with a comment on each. Labels are worked out from the saved
+analysis each time a game is opened, so a change also applies to games you have already reviewed. Run `bun run test`
+after changing one: the tests describe what the current values are meant to do.
+
+Accuracy is the plain average of each move's accuracy. It is an estimate and reads higher than chess.com's figure
+(about 14 points on average over 8 games compared).
+
+The opening book is `src/data/openings.json`, built from
+[lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0) by `bun scripts/build-openings.ts`.
+Every position on the way to a named opening counts as book.
 
 ## Where things are
 
 - `src/lib/`: import logic with no UI (API client, archive search, PGN and link parsing), with tests beside it
 - `src/engine/`: Stockfish worker, UCI parsing, and the review runner that saves after every position
 - `src/config/engine.ts`: time per position for Fast, Normal and Deep, and other engine options
+- `src/labels/`: win chances, exchange evaluation, move labels and accuracy, all pure functions
 - `src/db/`: IndexedDB storage
 - `src/screens/`, `src/components/`: the interface
 - `e2e/`: WebKit tests

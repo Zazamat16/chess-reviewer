@@ -10,6 +10,15 @@
   --win: #1f7a4d;
   --loss: #b8353b;
   --draw: #626a77;
+  --l-brilliant: #0a7f8c;
+  --l-great: #2f66c4;
+  --l-best: #1f7a4d;
+  --l-good: #5f7a2a;
+  --l-neutral: #626a77;
+  --l-inaccuracy: #936400;
+  --l-mistake: #bd4b00;
+  --l-miss: #a8327f;
+  --l-blunder: #b8252c;
   --square-light: #e6e1d6;
   --square-dark: #7488a6;
   --last-move: rgb(240 169 75 / 55%);
@@ -32,6 +41,15 @@
     --win: #5fcb94;
     --loss: #f28086;
     --draw: #9aa3b1;
+    --l-brilliant: #41cddb;
+    --l-great: #82aef5;
+    --l-best: #5fcb94;
+    --l-good: #a9c46c;
+    --l-neutral: #9aa3b1;
+    --l-inaccuracy: #edc84a;
+    --l-mistake: #f5924e;
+    --l-miss: #ee88c9;
+    --l-blunder: #fa6b70;
     --square-light: #c9c6bf;
     --square-dark: #5c7090;
   }
@@ -152,6 +170,18 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .review-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .review-row progress { display: block; margin-top: 4px; }
 .grow { flex: 1; min-width: 0; }
+.tag, .dot { --c: var(--l-neutral); }
+.brilliant { --c: var(--l-brilliant); }
+.great { --c: var(--l-great); }
+.best, .excellent { --c: var(--l-best); }
+.good { --c: var(--l-good); }
+.inaccuracy { --c: var(--l-inaccuracy); }
+.mistake { --c: var(--l-mistake); }
+.miss { --c: var(--l-miss); }
+.blunder { --c: var(--l-blunder); }
+.tag { color: var(--c); }
+.dot { display: inline-block; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; background: var(--c); }
+.moves button[aria-current] .dot { box-shadow: 0 0 0 2px var(--bg); }
 .wide-flat { width: 100%; }
 
 .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; margin: 24px 0 0; padding: 0; }

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { Icon } from '../components/Icon'
 import { ReviewPanel } from '../components/ReviewPanel'
+import { isComplete } from '../engine/review'
 import { useReview } from '../engine/useReview'
+import { playerAccuracy, reviewMoves, type MoveReview } from '../labels/classify'
+import { LABEL_NAME } from '../labels/names'
 import { messageOf } from '../lib/errors'
 import { formatTimeControl, myColour } from '../lib/gameRecord'
 import { parsePgn, type ParsedGame } from '../lib/pgn'
@@ -51,6 +54,15 @@ function BackButton() {
 function GameView({ record, game }: Loaded) {
   const { db, settings } = useServices()
   const review = useReview(db, record.id, game)
+  const labels = useMemo(
+    // Wait for the whole game: labelling again after every position would slow the engine down.
+    () => (review.record && isComplete(review.record) ? reviewMoves(game, review.record.positions) : []),
+    [game, review.record],
+  )
+  const accuracy = useMemo(
+    () => ({ w: playerAccuracy(game, labels, 'w'), b: playerAccuracy(game, labels, 'b') }),
+    [game, labels],
+  )
   const [ply, setPly] = useState(0)
   const [bottom, setBottom] = useState<Colour>(myColour(record, settings.username) ?? 'w')
   const last = game.moves.length
@@ -104,8 +116,8 @@ function GameView({ record, game }: Loaded) {
         />
       </div>
       <PlayerBar player={player(bottom)} colour={bottom} clock={clockAt(record, game, bottom, ply)} />
-      <ReviewPanel review={review} fen={game.fens[ply]!} ply={ply} />
-      <MoveList game={game} ply={ply} onSelect={go} />
+      <ReviewPanel review={review} fen={game.fens[ply]!} ply={ply} move={labels[ply - 1] ?? null} accuracy={accuracy} />
+      <MoveList game={game} labels={labels} ply={ply} onSelect={go} />
       <nav className="controls" aria-label="Moves">
         <button aria-label="First position" disabled={ply === 0} onClick={() => go(0)}><Icon name="first" /></button>
         <button aria-label="Previous move" disabled={ply === 0} onClick={() => go(ply - 1)}><Icon name="prev" /></button>
@@ -127,7 +139,12 @@ function PlayerBar({ player, colour, clock }: { player: PlayerInfo; colour: Colo
   )
 }
 
-function MoveList({ game, ply, onSelect }: { game: ParsedGame; ply: number; onSelect: (ply: number) => void }) {
+function MoveList({ game, labels, ply, onSelect }: {
+  game: ParsedGame
+  labels: (MoveReview | null)[]
+  ply: number
+  onSelect: (ply: number) => void
+}) {
   const box = useRef<HTMLOListElement>(null)
   const rows = useMemo(
     () => Array.from({ length: Math.ceil(game.moves.length / 2) }, (_, i) => [i * 2 + 1, i * 2 + 2]),
@@ -149,8 +166,12 @@ function MoveList({ game, ply, onSelect }: { game: ParsedGame; ply: number; onSe
           <span className="dim">{i + 1}.</span>
           {plies.map((p) => {
             const move = game.moves[p - 1]
+            const label = labels[p - 1]?.label
             return move ? (
-              <button key={p} aria-current={p === ply ? 'step' : undefined} onClick={() => onSelect(p)}>{move.san}</button>
+              <button key={p} aria-current={p === ply ? 'step' : undefined} onClick={() => onSelect(p)}>
+                {move.san}
+                {label && <span className={`dot ${label}`} role="img" aria-label={LABEL_NAME[label]} />}
+              </button>
             ) : <span key={p} />
           })}
         </li>

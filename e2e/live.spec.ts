@@ -75,7 +75,12 @@ test('reviews the newest real game with legal lines throughout', async ({ page }
   await page.getByRole('link', { name: 'Games', exact: true }).click()
   await page.locator('.games a').first().click()
   await page.getByRole('button', { name: 'Review game' }).click()
-  await expect(page.locator('.review strong')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('accuracy')).toBeVisible({ timeout: 60_000 })
+
+  await expect(page.locator('.moves .dot')).toHaveCount(await page.locator('.moves button').count())
+  await page.getByRole('button', { name: 'Last position' }).click()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: 'test-results/shots/live-labelled.png' })
 
   const { review, pgn } = await page.evaluate(() => new Promise<{ review: ReviewRecord; pgn: string }>((resolve) => {
     const open = indexedDB.open('chess-reviewer')
