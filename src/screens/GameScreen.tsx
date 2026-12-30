@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { Icon } from '../components/Icon'
+import { ReviewPanel } from '../components/ReviewPanel'
+import { useReview } from '../engine/useReview'
 import { messageOf } from '../lib/errors'
 import { formatTimeControl, myColour } from '../lib/gameRecord'
 import { parsePgn, type ParsedGame } from '../lib/pgn'
@@ -47,7 +49,8 @@ function BackButton() {
 }
 
 function GameView({ record, game }: Loaded) {
-  const { settings } = useServices()
+  const { db, settings } = useServices()
+  const review = useReview(db, record.id, game)
   const [ply, setPly] = useState(0)
   const [bottom, setBottom] = useState<Colour>(myColour(record, settings.username) ?? 'w')
   const last = game.moves.length
@@ -101,6 +104,7 @@ function GameView({ record, game }: Loaded) {
         />
       </div>
       <PlayerBar player={player(bottom)} colour={bottom} clock={clockAt(record, game, bottom, ply)} />
+      <ReviewPanel review={review} fen={game.fens[ply]!} ply={ply} />
       <MoveList game={game} ply={ply} onSelect={go} />
       <nav className="controls" aria-label="Moves">
         <button aria-label="First position" disabled={ply === 0} onClick={() => go(0)}><Icon name="first" /></button>

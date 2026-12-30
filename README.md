@@ -3,7 +3,7 @@
 A web app for the iPhone Home Screen that imports your finished chess.com games so you can review them. It has no
 backend and no accounts: your games are stored only on your device.
 
-**Status:** Stage 1 of 5 (import). Engine analysis, move labels, the review screen and training are still to come.
+**Status:** Stage 2 of 5 (import and engine analysis). Move labels, the review screen and training are still to come.
 
 ## Setup
 
@@ -60,13 +60,21 @@ Added in Stage 3, all in one config file. This section will point to it.
 ## Where things are
 
 - `src/lib/`: import logic with no UI (API client, archive search, PGN and link parsing), with tests beside it
+- `src/engine/`: Stockfish worker, UCI parsing, and the review runner that saves after every position
+- `src/config/engine.ts`: time per position for Fast, Normal and Deep, and other engine options
 - `src/db/`: IndexedDB storage
 - `src/screens/`, `src/components/`: the interface
 - `e2e/`: WebKit tests
 
 ## Licences
 
-The build writes the licences of all bundled libraries to `third-party-licenses.md`. The chess pieces come with
+This project is licensed under the [GNU GPL v3 or later](LICENSE).
+
+It includes Stockfish.js 19.0.2 (lite, single-threaded), unmodified, under GPLv3. Its source is at
+<https://github.com/nmrugg/stockfish.js/tree/v19.0.2>. If you publish a changed version of this app, you must also
+publish its source under the GPL. If you update the engine, update that link here and in `SettingsScreen.tsx`.
+
+The build writes the licences of all bundled libraries to `third-party-licenses.txt`. The chess pieces come with
 react-chessboard and are Colin M.L. Burnett's set from Wikimedia Commons.
 
 This project is not affiliated with chess.com.

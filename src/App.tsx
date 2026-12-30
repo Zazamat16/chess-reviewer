@@ -34,8 +34,9 @@ export function App() {
   }, [])
 
   const save = useCallback(async (next: Settings) => {
-    await saveSettings(await database(), next)
+    // Show the change at once: waiting for storage makes a tapped option flicker back.
     setReady((r) => r && { ...r, settings: next })
+    await saveSettings(await database(), next)
     // Ask the browser not to clear our data when space runs low.
     void navigator.storage?.persist?.().catch(() => false)
   }, [])

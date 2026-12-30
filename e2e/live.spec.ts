@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { Chess } from 'chess.js'
+import type { ReviewRecord } from '../src/engine/types'
 import type { ApiGame } from '../src/lib/chesscomApi'
 import { convertApiGame, formatTimeControl, myColour } from '../src/lib/gameRecord'
 import { parsePgn } from '../src/lib/pgn'
@@ -60,4 +62,43 @@ test('replays every real game to the final position chess.com reports', async ({
   }
   console.log(`replayed ${replayed} of ${games.length}`)
   expect(problems).toEqual([])
+})
+
+test('reviews the newest real game with legal lines throughout', async ({ page }) => {
+  test.skip(test.info().project.name !== 'iphone', 'once is enough')
+  test.setTimeout(75_000)
+  await page.goto('./')
+  await page.getByLabel('chess.com username').fill(username)
+  await page.getByRole('button', { name: 'Show my games' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('radio', { name: /Fast/ }).check()
+  await page.getByRole('link', { name: 'Games', exact: true }).click()
+  await page.locator('.games a').first().click()
+  await page.getByRole('button', { name: 'Review game' }).click()
+  await expect(page.locator('.review strong')).toBeVisible({ timeout: 60_000 })
+
+  const { review, pgn } = await page.evaluate(() => new Promise<{ review: ReviewRecord; pgn: string }>((resolve) => {
+    const open = indexedDB.open('chess-reviewer')
+    open.onsuccess = () => {
+      const tx = open.result.transaction(['reviews', 'games'])
+      tx.objectStore('reviews').getAll().onsuccess = (r) => {
+        const found = (r.target as IDBRequest<ReviewRecord[]>).result[0]!
+        tx.objectStore('games').get(found.gameId).onsuccess = (g) =>
+          resolve({ review: found, pgn: (g.target as IDBRequest<{ pgn: string }>).result.pgn })
+      }
+    }
+  }))
+  const { fens } = parsePgn(pgn)
+  const depths: number[] = []
+  review.positions.forEach((position, i) => {
+    const legal = new Chess(fens[i]).moves().length
+    if (!position!.terminal) expect(position!.lines).toHaveLength(Math.min(2, legal))
+    for (const line of position!.lines) {
+      depths.push(line.depth)
+      const chess = new Chess(fens[i])
+      for (const uci of line.pv) chess.move(uci)
+    }
+  })
+  depths.sort((a, b) => a - b)
+  console.log(`reviewed ${fens.length} positions, depth min ${depths[0]} median ${depths[depths.length >> 1]}`)
 })

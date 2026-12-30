@@ -1,24 +1,32 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { DEFAULT_LEVEL, type Level } from '../config/engine'
+import type { ReviewRecord } from '../engine/types'
 import type { GameRecord, MonthRecord } from '../lib/types'
 
 export interface Settings {
   username: string
+  level: Level
 }
-export const DEFAULT_SETTINGS: Settings = { username: '' }
+export const DEFAULT_SETTINGS: Settings = { username: '', level: DEFAULT_LEVEL }
 
 interface Schema extends DBSchema {
   games: { key: string; value: GameRecord }
   months: { key: string; value: MonthRecord }
-  settings: { key: string; value: Settings }
+  settings: { key: string; value: Partial<Settings> }
+  reviews: { key: string; value: ReviewRecord }
 }
 export type Db = IDBPDatabase<Schema>
 
 export function openDatabase(name = 'chess-reviewer'): Promise<Db> {
-  return openDB<Schema>(name, 1, {
-    upgrade(db) {
-      db.createObjectStore('games', { keyPath: 'id' })
-      db.createObjectStore('months', { keyPath: 'key' })
-      db.createObjectStore('settings')
+  return openDB<Schema>(name, 2, {
+    // Add a step for each version. Never edit an old one: phones already have that data.
+    upgrade(db, from) {
+      if (from < 1) {
+        db.createObjectStore('games', { keyPath: 'id' })
+        db.createObjectStore('months', { keyPath: 'key' })
+        db.createObjectStore('settings')
+      }
+      if (from < 2) db.createObjectStore('reviews', { keyPath: 'gameId' })
     },
     blocking(_current, _blocked, event) {
       // Another tab has a newer version: let it upgrade.

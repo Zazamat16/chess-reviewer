@@ -142,10 +142,29 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .title { flex: 1; min-width: 0; text-align: center; }
 .title h1 { font-size: 17px; }
 .title p { font-size: 14px; }
-/* Leave room for the bars, two rows of moves and the controls on short screens */
-.board { width: min(100%, calc(100dvh - var(--top) - var(--bottom) - 300px)); min-width: 240px; margin: 0 auto; flex: none; }
+/* Leave room for the bars, the review panel, some moves and the controls on short screens */
+.board { width: min(100%, calc(100dvh - var(--top) - var(--bottom) - 340px)); min-width: 240px; margin: 0 auto; flex: none; }
 .player { display: flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; flex: none; }
 .clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 400; }
+/* A fixed height, so the board does not jump when a review starts or ends */
+.review { min-height: 60px; padding: 4px var(--side) 8px; flex: none; }
+.review .error { margin: 4px 0 0; font-size: 14px; }
+.review-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.review-row progress { display: block; margin-top: 4px; }
+.grow { flex: 1; min-width: 0; }
+.wide-flat { width: 100%; }
+
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; margin: 24px 0 0; padding: 0; }
+.levels legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.levels label { position: relative; display: grid; place-content: center; justify-items: center; min-height: 56px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.levels label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.levels label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.levels input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.levels span { font-size: 13px; }
+.about { margin-top: 32px; }
+.about h2 { font-size: 17px; margin: 0; }
+.about a { display: flex; align-items: center; min-height: 44px; color: var(--accent); }
+
 .moves { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 4px var(--side); border-top: 1px solid var(--line); overscroll-behavior: contain; }
 .moves li { display: grid; grid-template-columns: 36px 1fr 1fr; align-items: center; }
 .moves button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 500; }

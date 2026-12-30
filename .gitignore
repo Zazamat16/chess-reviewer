@@ -2,6 +2,8 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+# Copied from the stockfish package by vite.config.ts
+public/engine/
 # Real games and usernames stay out of the repo
 private/
 *.local
