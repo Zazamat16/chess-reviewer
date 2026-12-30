@@ -3,7 +3,8 @@
 A web app for the iPhone Home Screen that imports your finished chess.com games so you can review them. It has no
 backend and no accounts: your games are stored only on your device.
 
-**Status:** Stage 4 of 5 (import, engine analysis, move labels and the review screen). Training is still to come.
+It analyses them with Stockfish, labels every move, explains mistakes and turns them into puzzles that come back until
+you have learned them.
 
 ## Setup
 
@@ -74,6 +75,20 @@ engine's line really cashes in, a piece that cannot be recaptured, or material c
 If none applies, the app says so and offers the lines. The limits are in
 [`src/config/review.ts`](src/config/review.ts) and the rules in `src/review/explain.ts`.
 
+## Training and patterns
+
+Your Mistakes, Misses and Blunders become puzzles. A solved puzzle comes back after 1, 3, 7, 14 and 30 days, then counts
+as learned; a wrong answer starts it again from 1 day. Solving one before it is due is practice and changes nothing. Any
+move that loses at most 0.02 win chance is accepted; moves outside the two saved engine lines are analysed on the spot, and near misses twice.
+
+The Patterns page draws no conclusion from fewer than 10 games, in total or in a single row. The numbers for both pages
+are in [`src/config/training.ts`](src/config/training.ts).
+
+## Backup
+
+Settings > Export data saves games, reviews and training progress as one JSON file. Importing merges: it never deletes
+anything, a finished review beats an unfinished one, and the more recently practised copy of a puzzle wins.
+
 ## Where things are
 
 - `src/lib/`: import logic with no UI (API client, archive search, PGN and link parsing), with tests beside it
@@ -81,7 +96,9 @@ If none applies, the app says so and offers the lines. The limits are in
 - `src/config/engine.ts`: time per position for Fast, Normal and Deep, and other engine options
 - `src/labels/`: win chances, exchange evaluation, move labels and accuracy, all pure functions
 - `src/review/`: engine lines, explanations and the game summary, all pure functions
-- `src/db/`: IndexedDB storage
+- `src/training/`: puzzles, their schedule, answer checking, and digests (what training and patterns need from a review)
+- `src/patterns/`: totals across all reviewed games
+- `src/db/`: IndexedDB storage and the backup file
 - `src/screens/`, `src/components/`: the interface
 - `e2e/`: WebKit tests
 

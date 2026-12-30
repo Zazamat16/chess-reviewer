@@ -1,3 +1,4 @@
+import { ImportButton } from '../components/BackupPanel'
 import { InstallHint } from '../components/InstallHint'
 import { UsernameForm } from '../components/UsernameForm'
 
@@ -9,6 +10,7 @@ export function WelcomeScreen() {
       <p>Enter your username to load your finished games. Everything stays on this device.</p>
       <InstallHint />
       <UsernameForm action="Show my games" />
+      <ImportButton />
     </main>
   )
 }

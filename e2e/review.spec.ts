@@ -73,7 +73,7 @@ test('the real engine reviews a game, with scores from the right side', async ({
   await expect(page.getByTestId('evaluation')).toHaveText('Checkmate')
   await page.getByRole('button', { name: 'Back to game' }).click()
   await expect(board).toHaveAttribute('data-fen', fen!)
-  await page.getByRole('button', { name: /^Better:/ }).click()
+  await page.getByRole('button', { name: 'Better' }).click()
   await page.getByRole('button', { name: 'Next move' }).click()
   await expect(page.locator('.moves button').nth(1)).toHaveAttribute('aria-current', 'step')
   await page.waitForTimeout(300)

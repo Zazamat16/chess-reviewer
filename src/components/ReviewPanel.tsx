@@ -53,12 +53,14 @@ function Progress({ record, onCancel }: { record: ReviewRecord; onCancel: () => 
   )
 }
 
-export function MovePanel({ move, reason, lines, onLine }: {
+export function MovePanel({ move, reason, lines, onLine, onRetry }: {
   move: MoveReview
   reason: string | null
   /** Null for moves that were fine. */
   lines: MoveLines | null
   onLine: (line: Variation) => void
+  /** Only for my own mistakes. */
+  onRetry?: (() => void) | undefined
 }) {
   return (
     <>
@@ -68,8 +70,9 @@ export function MovePanel({ move, reason, lines, onLine }: {
           <strong className={`tag ${move.label}`}>{LABEL_NAME[move.label]}</strong>
           <span className="dim change"> {winChange(move)}</span>
         </div>
+        {onRetry && <button className="small" onClick={onRetry}>Retry</button>}
         {lines?.punish && <button className="small" onClick={() => onLine(lines.punish!)}>Punishment</button>}
-        {lines?.better && <button className="small better" onClick={() => onLine(lines.better!)}>Better: {lines.better.moves[0]!.san}</button>}
+        {lines?.better && <button className="small better" onClick={() => onLine(lines.better!)}>Better</button>}
       </div>
       {(reason || lines) && (
         <p className="reason" data-testid="reason">

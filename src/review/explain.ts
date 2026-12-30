@@ -12,6 +12,14 @@ const NAME: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop',
 const COUNT = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
 const ORDER: PieceSymbol[] = ['q', 'r', 'b', 'n', 'p']
 
+export type ReasonType =
+  | 'allowed-mate' | 'missed-mate' | 'hung-piece' | 'allowed-fork' | 'lost-material' | 'missed-material' | 'missed-fork' | 'drew'
+
+export interface Reason {
+  type: ReasonType
+  text: string
+}
+
 /**
  * One or two sentences about a move, each checked on the board or in the engine's lines.
  * Returns null when nothing could be checked: the screen then only offers the lines.
@@ -29,30 +37,43 @@ export function explain(
   if (review.label === 'great') return explainGreat(move, before)
   if (review.label === 'brilliant')
     return `Offers material worth ${materialLeftHanging(move)} pawns by choice.`
-  if (!isBad(review)) return null
+  return findReason(game, positions, ply, review)?.text ?? null
+}
 
-  if (after.terminal === 'stalemate') return 'This is stalemate, so the game is drawn.'
-  if (after.terminal === 'draw') return 'This ends the game as a draw.'
+/** Why a bad move was bad. The type is the first thing that applies. */
+export function findReason(
+  game: ParsedGame,
+  positions: (PositionEval | null)[],
+  ply: number,
+  review: MoveReview,
+): Reason | null {
+  const move = game.moves[ply - 1]!
+  const before = positions[ply - 1]
+  const after = positions[ply]
+  if (!before || !after || !isBad(review)) return null
+
+  if (after.terminal === 'stalemate') return { type: 'drew', text: 'This is stalemate, so the game is drawn.' }
+  if (after.terminal === 'draw') return { type: 'drew', text: 'This ends the game as a draw.' }
 
   const lines = linesFor(game, positions, ply)
   const reply = lines.punish?.moves ?? []
   const better = lines.better?.moves ?? []
 
-  const mates: string[] = []
+  const mates: Reason[] = []
+  const mate = (type: ReasonType, text: string) => mates.push({ type, text })
   const against = after.lines[0]?.score
   if (against && 'mate' in against && against.mate > 0 && reply[0])
-    mates.push(against.mate === 1 ? `Allows checkmate with ${reply[0].san}.` : `Allows mate in ${against.mate}, starting with ${reply[0].san}.`)
+    mate('allowed-mate', against.mate === 1 ? `Allows checkmate with ${reply[0].san}.` : `Allows mate in ${against.mate}, starting with ${reply[0].san}.`)
   const had = before.lines[0]?.score
   if (had && 'mate' in had && had.mate > 0 && better[0])
-    mates.push(had.mate === 1 ? `Misses checkmate with ${better[0].san}.` : `Misses mate in ${had.mate}, starting with ${better[0].san}.`)
-  if (mates.length) return mates.join(' ')
+    mate('missed-mate', had.mate === 1 ? `Misses checkmate with ${better[0].san}.` : `Misses mate in ${had.mate}, starting with ${better[0].san}.`)
+  if (mates[0]) return { type: mates[0].type, text: mates.map((m) => m.text).join(' ') }
 
   const lost = settle([move, ...reply], move.color)
   const kept = settle(better, move.color)
   const loss = () => explainLoss(move, reply, lost, kept)
   const gain = () => explainGain(better, lost, kept)
-  const found = review.label === 'miss' ? gain() ?? loss() : loss() ?? gain()
-  return found
+  return review.label === 'miss' ? gain() ?? loss() : loss() ?? gain()
 }
 
 function explainGreat(move: Move, before: PositionEval): string | null {
@@ -62,7 +83,7 @@ function explainGreat(move: Move, before: PositionEval): string | null {
   return `The next best move, ${other.san}, would leave a ${Math.round(winChance(second.score) * 100)}% win chance.`
 }
 
-function explainLoss(move: Move, reply: Move[], lost: Material | null, kept: Material | null): string | null {
+function explainLoss(move: Move, reply: Move[], lost: Material | null, kept: Material | null): Reason | null {
   const first = reply[0]
   if (!first || !lost || lost.net > -REVIEW_CONFIG.minMaterial) return null
   // Only a reason if the better move would have avoided it.
@@ -73,23 +94,26 @@ function explainLoss(move: Move, reply: Move[], lost: Material | null, kept: Mat
     taken && taken !== 'p' && immediateGain(move) === 0 &&
     lost.net <= 1 - PIECE_VALUE[taken] && !canRecapture(first)
   )
-    return first.to === move.to
-      ? `Puts the ${NAME[taken]} on ${first.to}, where ${first.san} takes it for free.`
-      : `Leaves the ${NAME[taken]} on ${first.to} to be taken for free by ${first.san}.`
+    return {
+      type: 'hung-piece',
+      text: first.to === move.to
+        ? `Puts the ${NAME[taken]} on ${first.to}, where ${first.san} takes it for free.`
+        : `Leaves the ${NAME[taken]} on ${first.to} to be taken for free by ${first.san}.`,
+    }
 
   const text = `${side(move.color)} loses ${exchangeText(lost.lost, lost.won)} in the line that follows.`
   const fork = findFork(reply)
-  return fork ? `${fork} ${text}` : text
+  return fork ? { type: 'allowed-fork', text: `${fork} ${text}` } : { type: 'lost-material', text }
 }
 
-function explainGain(better: Move[], lost: Material | null, kept: Material | null): string | null {
+function explainGain(better: Move[], lost: Material | null, kept: Material | null): Reason | null {
   const first = better[0]
   if (!first || !kept || kept.net < REVIEW_CONFIG.minMaterial) return null
   // If the played move also won something, "wins a knight" could be the same knight.
   if (!lost || lost.net > 0 || kept.net - lost.net < REVIEW_CONFIG.minMaterial) return null
   const text = `The better line with ${first.san} wins ${exchangeText(kept.won, kept.lost)}.`
   const fork = findFork(better)
-  return fork ? `${fork} ${text}` : text
+  return fork ? { type: 'missed-fork', text: `${fork} ${text}` } : { type: 'missed-material', text }
 }
 
 const side = (colour: Color) => (colour === 'w' ? 'White' : 'Black')

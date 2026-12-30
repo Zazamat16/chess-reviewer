@@ -8,7 +8,9 @@ import { useRoute } from './router'
 import { AddScreen } from './screens/AddScreen'
 import { GameScreen } from './screens/GameScreen'
 import { GamesScreen } from './screens/GamesScreen'
+import { PatternsScreen } from './screens/PatternsScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { PracticeScreen, RetryScreen, TrainScreen } from './screens/TrainScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
 import { ServicesContext } from './services'
 
@@ -55,11 +57,17 @@ export function App() {
       {!ready.settings.username ? (
         <WelcomeScreen />
       ) : route.name === 'game' ? (
-        <GameScreen key={route.id} id={route.id} />
+        <GameScreen key={route.id} id={route.id} at={route.at} />
+      ) : route.name === 'retry' ? (
+        <RetryScreen key={`${route.id}/${route.ply}`} id={route.id} ply={route.ply} />
+      ) : route.name === 'practice' ? (
+        <PracticeScreen />
       ) : (
         <>
           {route.name === 'games' && <GamesScreen key={ready.settings.username} />}
           {route.name === 'add' && <AddScreen />}
+          {route.name === 'train' && <TrainScreen />}
+          {route.name === 'patterns' && <PatternsScreen />}
           {route.name === 'settings' && <SettingsScreen />}
           <TabBar current={route.name} />
         </>

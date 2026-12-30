@@ -1,3 +1,4 @@
+import { ExportButton, ImportButton } from '../components/BackupPanel'
 import { InstallHint } from '../components/InstallHint'
 import { UsernameForm } from '../components/UsernameForm'
 import { LEVELS, type Level } from '../config/engine'
@@ -32,6 +33,14 @@ export function SettingsScreen() {
           </label>
         ))}
       </fieldset>
+      <section className="backup">
+        <h2>Backup</h2>
+        <p className="hint">
+          Saves your games, reviews and training progress as one file. Importing adds to what is here and never replaces newer
+          progress. Use it to move from the browser to the Home Screen app.
+        </p>
+        <div className="stack"><ExportButton /><ImportButton /></div>
+      </section>
       <section className="about">
         <h2>About</h2>
         <p className="hint">

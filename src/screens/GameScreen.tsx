@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Chessboard, defaultArrowOptions } from 'react-chessboard'
-import { BoardBadge } from '../components/Badge'
+import { Board } from '../components/Board'
 import { EvalBar, type BarValue } from '../components/EvalBar'
 import { EvalGraph } from '../components/EvalGraph'
 import { Icon } from '../components/Icon'
@@ -21,12 +20,13 @@ import type { Colour, GameRecord, PlayerInfo } from '../lib/types'
 import { explain } from '../review/explain'
 import { isBad, linesFor, scoreAt, type Variation } from '../review/lines'
 import { whiteWinChances } from '../review/summary'
-import { goBack } from '../router'
+import { goBack, rememberPlace, retryHref } from '../router'
 import { useServices } from '../services'
+import { isTrained } from '../training/digest'
 
 type Loaded = { record: GameRecord; game: ParsedGame }
 
-export function GameScreen({ id }: { id: string }) {
+export function GameScreen({ id, at }: { id: string; at: string }) {
   const { db } = useServices()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
@@ -55,14 +55,14 @@ export function GameScreen({ id }: { id: string }) {
         <p className="error" role="alert">{error}</p>
       </main>
     )
-  return loaded && <GameView {...loaded} />
+  return loaded && <GameView {...loaded} at={at} />
 }
 
 function BackButton() {
   return <button className="round" aria-label="Back" onClick={goBack}><Icon name="back" /></button>
 }
 
-function GameView({ record, game }: Loaded) {
+function GameView({ record, game, at: place }: Loaded & { at: string }) {
   const { db, settings } = useServices()
   const review = useReview(db, record.id, game)
   // Wait for the whole game: labelling again after every position would slow the engine down.
@@ -73,10 +73,11 @@ function GameView({ record, game }: Loaded) {
     [game, labels],
   )
   const chances = useMemo(() => (done ? whiteWinChances(game, done.positions) : []), [game, done])
-  const [ply, setPly] = useState(0)
-  const [bottom, setBottom] = useState<Colour>(myColour(record, settings.username) ?? 'w')
+  const me = myColour(record, settings.username)
+  const [ply, setPly] = useState(() => Math.min(game.moves.length, Number(/^\d+$/.exec(place)?.[0] ?? 0)))
+  const [bottom, setBottom] = useState<Colour>(me ?? 'w')
   const [variation, setVariation] = useState<{ line: Variation; step: number } | null>(null)
-  const [showSummary, setShowSummary] = useState(false)
+  const [showSummary, setShowSummary] = useState(place === 'summary')
 
   const last = variation ? variation.line.moves.length : game.moves.length
   const at = variation ? variation.step : ply
@@ -87,6 +88,11 @@ function GameView({ record, game }: Loaded) {
     setVariation(null)
     setPly(to)
     setShowSummary(false)
+  }
+  const mine = labels.filter((r, i) => game.moves[i]!.color === me && isTrained(r?.label)).length
+  const retry = (only?: number) => {
+    rememberPlace(record.id, only ? String(only) : 'summary')
+    location.hash = retryHref(record.id, only)
   }
 
   // Show the summary when a review finishes while the game is open.
@@ -142,7 +148,10 @@ function GameView({ record, game }: Loaded) {
           record={record} game={game} labels={labels} accuracy={accuracy} review={done} graph={graph} onOpen={open}
           onRedo={() => { setShowSummary(false); void review.start(settings.level) }}
         />
-        <div className="footer"><button className="primary wide-flat" onClick={() => setShowSummary(false)}>Go through the moves</button></div>
+        <div className="footer two">
+          {mine > 0 && <button onClick={() => retry()}>Retry {mine} mistake{mine === 1 ? '' : 's'}</button>}
+          <button className="primary" onClick={() => setShowSummary(false)}>Go through the moves</button>
+        </div>
       </main>
     )
 
@@ -150,9 +159,6 @@ function GameView({ record, game }: Loaded) {
   const move = variation ? variation.line.moves[variation.step - 1] : game.moves[ply - 1]
   const top: Colour = bottom === 'w' ? 'b' : 'w'
   const player = (c: Colour) => (c === 'w' ? record.white : record.black)
-  const highlight = {
-    backgroundColor: label && !variation ? `color-mix(in srgb, var(--b-${label.label}) 55%, transparent)` : 'var(--last-move)',
-  }
   // On the game itself the arrow shows what to play instead. At the start of a line it shows its first move.
   const hint = variation ? (variation.step === 0 ? variation.line.moves[0] : undefined) : lines?.better?.moves[0]
 
@@ -166,34 +172,14 @@ function GameView({ record, game }: Loaded) {
       </header>
       <EvalBar value={variation ? lineValue(variation.line, variation.step) : gameValue(review.record?.positions[ply], fen)} />
       <PlayerBar player={player(top)} colour={top} clock={clockAt(record, game, top, ply)} />
-      <div className="board" data-testid="board" data-fen={fen} data-bottom={bottom}>
-        <Chessboard
-          options={{
-            id: 'game',
-            position: fen,
-            boardOrientation: bottom === 'w' ? 'white' : 'black',
-            allowDragging: false,
-            allowDrawingArrows: false,
-            animationDurationInMs: 150,
-            arrows: hint ? [{ startSquare: hint.from, endSquare: hint.to, color: '#2aa866' }] : [],
-            arrowOptions: ARROWS,
-            squareStyles: move ? { [move.from]: highlight, [move.to]: highlight } : {},
-            lightSquareStyle: { backgroundColor: 'var(--square-light)' },
-            darkSquareStyle: { backgroundColor: 'var(--square-dark)' },
-            alphaNotationStyle: { fontSize: 10, position: 'absolute', bottom: 0, right: 2, userSelect: 'none' },
-            numericNotationStyle: { fontSize: 10, position: 'absolute', top: 0, left: 2, userSelect: 'none' },
-            lightSquareNotationStyle: { color: 'var(--square-dark)' },
-            darkSquareNotationStyle: { color: 'var(--square-light)' },
-          }}
-        />
-        {label && move && !variation && <BoardBadge key={ply} label={label.label} square={move.to} bottom={bottom} />}
-      </div>
+      <Board fen={fen} bottom={bottom} move={move} label={variation ? undefined : label?.label} arrow={hint} />
       <PlayerBar player={player(bottom)} colour={bottom} clock={clockAt(record, game, bottom, ply)} />
       <ReviewPanel review={review} complete={done !== null}>
         {variation ? (
           <LinePanel line={variation.line} played={game.moves[ply - 1]!.san} onClose={() => setVariation(null)} />
         ) : label ? (
-          <MovePanel move={label} reason={reason} lines={lines} onLine={(line) => setVariation({ line, step: 1 })} />
+          <MovePanel move={label} reason={reason} lines={lines} onLine={(line) => setVariation({ line, step: 1 })}
+            onRetry={move?.color === me && isTrained(label.label) ? () => retry(ply) : undefined} />
         ) : (
           <div className="review-row">
             <div className="grow" data-testid="accuracy">
@@ -219,8 +205,6 @@ function GameView({ record, game }: Loaded) {
     </main>
   )
 }
-
-const ARROWS = { ...defaultArrowOptions, opacity: 0.85 }
 
 function finished(terminal: Terminal, turn: Colour): BarValue {
   if (terminal !== 'checkmate') return { white: 0.5, score: null, text: terminal === 'stalemate' ? 'Stalemate' : 'Draw' }

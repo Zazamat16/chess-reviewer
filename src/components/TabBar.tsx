@@ -3,6 +3,8 @@ import { Icon } from './Icon'
 const TABS = [
   { name: 'games', href: '#/', label: 'Games' },
   { name: 'add', href: '#/add', label: 'Add game' },
+  { name: 'train', href: '#/train', label: 'Training' },
+  { name: 'patterns', href: '#/patterns', label: 'Patterns' },
   { name: 'settings', href: '#/settings', label: 'Settings' },
 ] as const
 
